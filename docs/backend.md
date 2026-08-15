@@ -355,6 +355,8 @@ dotnet ef migrations has-pending-model-changes \
 
 The API applies pending migrations during startup. For a scaled production deployment, prefer a single controlled migration job before starting multiple API replicas.
 
+The EF design-time factory reads the same `src/Api/appsettings.json`, environment-specific JSON file and environment-variable overrides as the application. It does not maintain a separate hard-coded database login.
+
 ## 11. Development seed
 
 Development seeding creates:

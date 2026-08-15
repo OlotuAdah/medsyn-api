@@ -1,0 +1,2063 @@
+{
+  "info": {
+    "_postman_id": "8b2bf5ca-f11b-4f7a-aefd-1fc6dce75da2",
+    "name": "MedSync API Collections",
+    "description": "Import-ready MedSync API collection. Select the `medsync` environment before use. The collection inherits Bearer authentication from `BEARER_TOKEN`; all login, registration and refresh requests automatically replace that value and the rotating `REFRESH_TOKEN`. Development role logins make separation-of-duties workflows easy to test.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{BEARER_TOKEN}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.environment.name || pm.environment.name !== \"medsync\") {",
+          "  console.warn(\"Select the medsync Postman environment before sending MedSync requests.\");",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Health",
+      "description": "Unauthenticated operational checks.",
+      "item": [
+        {
+          "name": "Liveness",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/health/live",
+            "description": "Confirms that the API process is running. It does not check PostgreSQL.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/health/ready",
+            "description": "Checks that the API and PostgreSQL are ready to serve requests.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Authentication",
+      "description": "Register, authenticate, rotate sessions and inspect the active identity. Successful authentication writes BEARER_TOKEN and REFRESH_TOKEN automatically.",
+      "item": [
+        {
+          "name": "Register Patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/auth/patients/register",
+            "description": "Creates a patient portal account and platform patient, authenticates it immediately, and saves the returned tokens.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{PATIENT_EMAIL}}\",\n  \"password\": \"{{PATIENT_PASSWORD}}\",\n  \"firstName\": \"Amina\",\n  \"lastName\": \"Yusuf\",\n  \"dateOfBirth\": \"1992-05-12\",\n  \"sex\": \"Female\",\n  \"phoneNumber\": \"+2348000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                  "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                  "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                  "  if (data.user) {",
+                  "    pm.environment.set(\"USER_ID\", data.user.id);",
+                  "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                  "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - Current Credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/auth/login",
+            "description": "Generic login. Set LOGIN_EMAIL and LOGIN_PASSWORD in the medsync environment. Successful login replaces BEARER_TOKEN and REFRESH_TOKEN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{LOGIN_EMAIL}}\",\n  \"password\": \"{{LOGIN_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                  "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                  "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                  "  if (data.user) {",
+                  "    pm.environment.set(\"USER_ID\", data.user.id);",
+                  "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                  "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Development Role Logins",
+          "description": "Convenience requests for locally seeded users. Set DEV_PASSWORD once. Each request changes the active bearer token to the selected role.",
+          "item": [
+            {
+              "name": "Login as System Admin",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Correlation-ID",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{BASE_URL}}/api/v1/auth/login",
+                "description": "Development convenience login for the seeded System Admin account. On success, saves access and refresh tokens to the active medsync environment.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{SYSTEM_ADMIN_EMAIL}}\",\n  \"password\": \"{{DEV_PASSWORD}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const data = pm.response.json();",
+                      "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                      "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                      "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                      "  if (data.user) {",
+                      "    pm.environment.set(\"USER_ID\", data.user.id);",
+                      "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                      "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Government Reviewer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Correlation-ID",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{BASE_URL}}/api/v1/auth/login",
+                "description": "Development convenience login for the seeded Government Reviewer account. On success, saves access and refresh tokens to the active medsync environment.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{GOVERNMENT_EMAIL}}\",\n  \"password\": \"{{DEV_PASSWORD}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const data = pm.response.json();",
+                      "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                      "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                      "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                      "  if (data.user) {",
+                      "    pm.environment.set(\"USER_ID\", data.user.id);",
+                      "    pm.environment.set(\"REVIEWER_USER_ID\", data.user.id);",
+                      "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                      "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Doctor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Correlation-ID",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{BASE_URL}}/api/v1/auth/login",
+                "description": "Development convenience login for the seeded Doctor account. On success, saves access and refresh tokens to the active medsync environment.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{DOCTOR_EMAIL}}\",\n  \"password\": \"{{DEV_PASSWORD}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const data = pm.response.json();",
+                      "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                      "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                      "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                      "  if (data.user) {",
+                      "    pm.environment.set(\"USER_ID\", data.user.id);",
+                      "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                      "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Cashier",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Correlation-ID",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{BASE_URL}}/api/v1/auth/login",
+                "description": "Development convenience login for the seeded Cashier account. On success, saves access and refresh tokens to the active medsync environment.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{CASHIER_EMAIL}}\",\n  \"password\": \"{{DEV_PASSWORD}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const data = pm.response.json();",
+                      "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                      "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                      "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                      "  if (data.user) {",
+                      "    pm.environment.set(\"USER_ID\", data.user.id);",
+                      "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                      "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Pharmacy",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Correlation-ID",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{BASE_URL}}/api/v1/auth/login",
+                "description": "Development convenience login for the seeded Pharmacy account. On success, saves access and refresh tokens to the active medsync environment.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{PHARMACY_EMAIL}}\",\n  \"password\": \"{{DEV_PASSWORD}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const data = pm.response.json();",
+                      "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                      "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                      "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                      "  if (data.user) {",
+                      "    pm.environment.set(\"USER_ID\", data.user.id);",
+                      "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                      "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Laboratory",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Correlation-ID",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{BASE_URL}}/api/v1/auth/login",
+                "description": "Development convenience login for the seeded Laboratory account. On success, saves access and refresh tokens to the active medsync environment.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{LAB_EMAIL}}\",\n  \"password\": \"{{DEV_PASSWORD}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const data = pm.response.json();",
+                      "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                      "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                      "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                      "  if (data.user) {",
+                      "    pm.environment.set(\"USER_ID\", data.user.id);",
+                      "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                      "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Hospital Admin",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Correlation-ID",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{BASE_URL}}/api/v1/auth/login",
+                "description": "Development convenience login for the seeded Hospital Admin account. On success, saves access and refresh tokens to the active medsync environment.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{HOSPITAL_ADMIN_EMAIL}}\",\n  \"password\": \"{{DEV_PASSWORD}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const data = pm.response.json();",
+                      "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                      "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                      "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                      "  if (data.user) {",
+                      "    pm.environment.set(\"USER_ID\", data.user.id);",
+                      "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                      "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Refresh Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/auth/refresh",
+            "description": "Rotates the single-use refresh token. The test script replaces both stored tokens; never reuse the previous refresh token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{REFRESH_TOKEN}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Authentication succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set(\"BEARER_TOKEN\", data.accessToken);",
+                  "  pm.environment.set(\"REFRESH_TOKEN\", data.refreshToken);",
+                  "  pm.environment.set(\"ACCESS_TOKEN_EXPIRES_AT_UTC\", data.accessTokenExpiresAtUtc);",
+                  "  if (data.user) {",
+                  "    pm.environment.set(\"USER_ID\", data.user.id);",
+                  "    if (data.user.organizationId) pm.environment.set(\"ORGANIZATION_ID\", data.user.organizationId);",
+                  "    if (data.user.hospitalId) pm.environment.set(\"HOSPITAL_ID\", data.user.hospitalId);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/auth/me",
+            "description": "Returns the user, selected organization/hospital and roles represented by the current bearer token."
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/auth/password",
+            "description": "Changes the authenticated user's password and revokes active refresh tokens.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{CURRENT_PASSWORD}}\",\n  \"newPassword\": \"{{NEW_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/auth/logout",
+            "description": "Revokes the active refresh token. Access tokens remain valid until their short expiry.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{REFRESH_TOKEN}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Logout succeeded\", function () { pm.expect(pm.response.code).to.eql(204); });",
+                  "if (pm.response.code === 204) {",
+                  "  pm.environment.unset(\"BEARER_TOKEN\");",
+                  "  pm.environment.unset(\"REFRESH_TOKEN\");",
+                  "  pm.environment.unset(\"ACCESS_TOKEN_EXPIRES_AT_UTC\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Administration",
+      "description": "Platform onboarding and hospital staff administration.",
+      "item": [
+        {
+          "name": "Create Organization",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/organizations",
+            "description": "System Admin only. Creates an organization and can create its first hospital in the same operation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"MedSync Demonstration Hospital\",\n  \"code\": \"MS-DEMO-01\",\n  \"type\": \"Hospital\",\n  \"hospitalName\": \"MedSync Demonstration Hospital\",\n  \"stateCode\": \"FCT\",\n  \"facilityLevel\": \"Tertiary\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"ORGANIZATION_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invite Hospital Staff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/hospitals/{{HOSPITAL_ID}}/staff/invitations",
+            "description": "Hospital Admin or System Admin. Creates a staff identity and membership for the selected hospital.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new.doctor@medsync.local\",\n  \"firstName\": \"New\",\n  \"lastName\": \"Doctor\",\n  \"roles\": [\n    \"Doctor\"\n  ],\n  \"temporaryPassword\": \"{{TEMPORARY_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"STAFF_USER_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Catalogue and Pricing",
+      "description": "National medicine/supply catalogue and effective-dated government price controls.",
+      "item": [
+        {
+          "name": "Search Catalogue",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/catalogue/items?search={{CATALOGUE_SEARCH}}&page=1&pageSize=25",
+            "description": "Any authenticated user. Searches active national catalogue items. Captures the first item for downstream requests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.items && data.items.length ? data.items[0].id : null;",
+                  "  if (value) pm.environment.set(\"CATALOGUE_ITEM_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Catalogue Item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/catalogue/items",
+            "description": "Government Reviewer or System Admin. Adds a nationally identified medicine or supply.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nationalCode\": \"NDC-POSTMAN-001\",\n  \"name\": \"Postman Test Medicine 100mg\",\n  \"category\": \"Medicine\",\n  \"unit\": \"tablet\",\n  \"genericName\": \"Postmanine\",\n  \"strength\": \"100mg\",\n  \"form\": \"Tablet\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"CATALOGUE_ITEM_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Draft Price Band",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/government/price-bands",
+            "description": "Government Reviewer only. Creates an unpublished effective-dated price range for an item.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"catalogueItemId\": \"{{CATALOGUE_ITEM_ID}}\",\n  \"stateCode\": \"FCT\",\n  \"localGovernmentArea\": null,\n  \"facilityLevel\": \"Tertiary\",\n  \"payerType\": null,\n  \"minimumAmountMinor\": 12000,\n  \"referenceAmountMinor\": 15000,\n  \"maximumAmountMinor\": 18000,\n  \"currency\": \"NGN\",\n  \"effectiveFromUtc\": \"{{$isoTimestamp}}\",\n  \"effectiveToUtc\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"PRICE_BAND_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish Price Band",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/government/price-bands/{{PRICE_BAND_ID}}/publish",
+            "description": "Government Reviewer only. Publishes a non-overlapping draft, making it eligible for invoice price resolution."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"PRICE_BAND_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve Approved Price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/pricing/resolve",
+            "description": "Any authenticated user. Returns the most specific published band for an item, hospital, payer and time.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"catalogueItemId\": \"{{CATALOGUE_ITEM_ID}}\",\n  \"hospitalId\": \"{{HOSPITAL_ID}}\",\n  \"payerType\": null,\n  \"atUtc\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.priceBandId;",
+                  "  if (value) pm.environment.set(\"PRICE_BAND_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expire Price Band",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/government/price-bands/{{PRICE_BAND_ID}}/expire",
+            "description": "Government Reviewer only. Prospectively expires a published price version; historical invoice snapshots remain unchanged."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"PRICE_BAND_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Clinical",
+      "description": "Hospital patient registration, encounter, diagnosis, laboratory and prescribing workflow.",
+      "item": [
+        {
+          "name": "Create Hospital Patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/patients",
+            "description": "Doctor or Hospital Admin. Creates the platform patient and the active hospital's MRN link.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"David\",\n  \"lastName\": \"Okoro\",\n  \"dateOfBirth\": \"1988-11-03\",\n  \"sex\": \"Male\",\n  \"phoneNumber\": \"+2348111111111\",\n  \"email\": \"david.okoro@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"PATIENT_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Encounter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/encounters",
+            "description": "Doctor only. Starts a visit for a patient registered at the doctor's hospital.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"{{PATIENT_ID}}\",\n  \"reason\": \"Fever and persistent cough\",\n  \"priority\": \"Urgent\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"ENCOUNTER_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add Diagnosis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/encounters/{{ENCOUNTER_ID}}/diagnoses",
+            "description": "Attending Doctor only. Records a diagnosis; at least one diagnosis is required before encounter completion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"J18.9\",\n  \"description\": \"Pneumonia, unspecified organism\",\n  \"isPrimary\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"DIAGNOSIS_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Order Test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/encounters/{{ENCOUNTER_ID}}/test-orders",
+            "description": "Attending Doctor only. Creates a diagnostic/laboratory order.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"testCode\": \"FBC\",\n  \"testName\": \"Full Blood Count\",\n  \"clinicalNote\": \"Evaluate infection markers before treatment.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"TEST_ORDER_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record Test Result",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/test-orders/{{TEST_ORDER_ID}}/results",
+            "description": "Laboratory or Doctor. Records the single result for an ordered test; switch to the Laboratory login to test role separation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resultText\": \"Raised white-cell count.\",\n  \"structuredJson\": \"{\\\"wbc\\\":14.2,\\\"unit\\\":\\\"10^9/L\\\"}\",\n  \"isAbnormal\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"TEST_RESULT_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Prescription",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/encounters/{{ENCOUNTER_ID}}/prescriptions",
+            "description": "Attending Doctor only. Submits unique, positive-quantity catalogue items for billing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"catalogueItemId\": \"{{CATALOGUE_ITEM_ID}}\",\n      \"quantity\": 2,\n      \"directions\": \"Take one unit twice daily after food.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Prescription created\", function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set(\"PRESCRIPTION_ID\", data.id);",
+                  "  if (data.lines && data.lines.length) pm.environment.set(\"PRESCRIPTION_LINE_ID\", data.lines[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete Encounter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/encounters/{{ENCOUNTER_ID}}/complete",
+            "description": "Attending Doctor only. Completes the visit after at least one diagnosis has been recorded."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"ENCOUNTER_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Billing and Price Exceptions",
+      "description": "Prescription invoicing, government price controls and payment collection. Login as Cashier except for the government decision.",
+      "item": [
+        {
+          "name": "Create Invoice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/prescriptions/{{PRESCRIPTION_ID}}/invoices",
+            "description": "Cashier only. Converts every prescription line exactly once and snapshots the applicable government band.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"prescriptionLineId\": \"{{PRESCRIPTION_LINE_ID}}\",\n      \"unitAmountMinor\": {{UNIT_AMOUNT_MINOR}},\n      \"payerType\": null\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invoice created\", function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set(\"INVOICE_ID\", data.id);",
+                  "  pm.environment.set(\"PAYMENT_AMOUNT_MINOR\", data.totalAmountMinor);",
+                  "  if (data.lines && data.lines.length) pm.environment.set(\"INVOICE_LINE_ID\", data.lines[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Invoice",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/invoices/{{INVOICE_ID}}",
+            "description": "Any authenticated user in scope. Patients can read only their own invoice."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"INVOICE_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Correct Invoice Line Price",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/invoice-lines/{{INVOICE_LINE_ID}}/price",
+            "description": "Cashier only. Corrects an unpaid line to a positive value at or below the approved ceiling.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitAmountMinor\": {{UNIT_AMOUNT_MINOR}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"INVOICE_LINE_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request Price Exception",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/invoice-lines/{{INVOICE_LINE_ID}}/price-exception-requests",
+            "description": "Cashier only. Requests government approval when a line must remain above the approved maximum.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Documented emergency acquisition cost exceeded the current published ceiling.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"PRICE_EXCEPTION_REQUEST_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decide Price Exception",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/government/price-exception-requests/{{PRICE_EXCEPTION_REQUEST_ID}}/decision",
+            "description": "Government Reviewer only. Approves or rejects the above-ceiling request; switch roles before calling.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approve\": true,\n  \"decisionNote\": \"Approved after reviewing acquisition evidence.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"PRICE_EXCEPTION_REQUEST_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/invoices/{{INVOICE_ID}}/payments",
+            "description": "Cashier only. Records cash, transfer, POS/card, or insurer authorization. Payment is blocked while a price review is unresolved.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"Cash\",\n  \"amountMinor\": {{PAYMENT_AMOUNT_MINOR}},\n  \"currency\": \"NGN\",\n  \"externalReference\": \"POSTMAN-{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"PAYMENT_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Pharmacy and Refunds",
+      "description": "Authorized-invoice queue, batch inventory, full/partial dispensing and refund settlement.",
+      "item": [
+        {
+          "name": "Dispensing Queue",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/pharmacy/dispensing-queue?page=1&pageSize=25",
+            "description": "Pharmacy only. Lists paid or insurer-authorized invoices still awaiting fulfillment."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.items && data.items.length ? data.items[0].id : null;",
+                  "  if (value) pm.environment.set(\"INVOICE_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inventory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/pharmacy/inventory?catalogueItemId={{CATALOGUE_ITEM_ID}}&page=1&pageSize=25",
+            "description": "Pharmacy only. Lists matching stock batches ordered by expiry and captures the first batch."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.items && data.items.length ? data.items[0].id : null;",
+                  "  if (value) pm.environment.set(\"INVENTORY_BATCH_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dispense Invoice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/invoices/{{INVOICE_ID}}/dispenses",
+            "description": "Pharmacy only. Issues an invoice line from a named batch. Finalizing a partial issue creates an immutable credit note and refund obligation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"invoiceLineId\": \"{{INVOICE_LINE_ID}}\",\n      \"inventoryBatchId\": \"{{INVENTORY_BATCH_ID}}\",\n      \"quantityDispensed\": 1\n    }\n  ],\n  \"finalize\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"DISPENSE_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Settle Refund",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/refunds/{{REFUND_ID}}/settle",
+            "description": "Cashier only. Marks a pending refund as settled after REFUND_ID has been captured from the patient's refund list.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"settlementReference\": \"REFUND-POSTMAN-{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"REFUND_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Patient Portal",
+      "description": "Patient-only access to care, bills, refunds and complaints. Register/login as the patient before using.",
+      "item": [
+        {
+          "name": "My Care Activity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/me/care-activity",
+            "description": "Patient only. Returns recent encounters and pending-refund information."
+          }
+        },
+        {
+          "name": "My Invoices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/me/invoices?page=1&pageSize=25",
+            "description": "Patient only. Lists invoices belonging to the logged-in patient."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.items && data.items.length ? data.items[0].id : null;",
+                  "  if (value) pm.environment.set(\"INVOICE_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My Refunds",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/me/refunds?page=1&pageSize=25",
+            "description": "Patient only. Lists refund obligations and captures the first refund for settlement testing."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.items && data.items.length ? data.items[0].id : null;",
+                  "  if (value) pm.environment.set(\"REFUND_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit Complaint",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/complaints",
+            "description": "Patient only. Submits a complaint, optionally linked to the patient's hospital and invoice.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hospitalId\": \"{{HOSPITAL_ID}}\",\n  \"invoiceId\": \"{{INVOICE_ID}}\",\n  \"subject\": \"Invoice and dispensing discrepancy\",\n  \"description\": \"I was billed for items that were not fully dispensed.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"COMPLAINT_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Reviews and Audit",
+      "description": "Human fraud review, privacy-controlled evidence access and audit queries.",
+      "item": [
+        {
+          "name": "List Review Cases",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/reviews?page=1&pageSize=25",
+            "description": "Hospital Admin or Government Reviewer. Lists review cases permitted by the active tenant context."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.items && data.items.length ? data.items[0].id : null;",
+                  "  if (value) pm.environment.set(\"REVIEW_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Review Evidence",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/reviews/{{REVIEW_ID}}/evidence",
+            "description": "Hospital Admin or Government Reviewer. Returns rule/model evidence; government patient identity remains pseudonymous without an active grant."
+          }
+        },
+        {
+          "name": "Grant Patient Access",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/reviews/{{REVIEW_ID}}/patient-access",
+            "description": "Hospital Admin only. Grants a named reviewer audited access to identifiable patient evidence for a limited duration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewerUserId\": \"{{REVIEWER_USER_ID}}\",\n  \"reason\": \"Identity is required to validate duplicate patient billing evidence.\",\n  \"hours\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"ACCESS_GRANT_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve Review Case",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/reviews/{{REVIEW_ID}}/resolve",
+            "description": "Hospital Admin or Government Reviewer. Records the human investigation outcome; it is not decided automatically by AI.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"PolicyViolation\",\n  \"note\": \"Pricing evidence confirmed a policy breach; no evidence of organized collusion.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request succeeded\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const data = pm.response.json();",
+                  "  const value = data.id;",
+                  "  if (value) pm.environment.set(\"REVIEW_ID\", value);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Audit Events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{BASE_URL}}/api/v1/audit-events?page=1&pageSize=25",
+            "description": "Hospital Admin, Government Reviewer or System Admin. Queries audit events visible to the active role and tenant."
+          }
+        }
+      ]
+    }
+  ]
+}

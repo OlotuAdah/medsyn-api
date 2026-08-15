@@ -17,6 +17,9 @@ Detailed documentation is available in the [documentation index](docs/README.md)
 
 - [Platform overview](docs/platform-overview.md)
 - [Backend architecture](docs/backend.md)
+- [Entities, tables and relationships](docs/entities-and-relationships.md)
+- [Operational setup guide](docs/operational-setup-guide.md)
+- [Postman collection guide](docs/postman-collection.md)
 - [AI scoring service](docs/ai-scoring.md)
 - [Integration guide](docs/integration-guide.md)
 

@@ -42,7 +42,7 @@ public static class DevelopmentSeeder
         var password = configuration["Seed:Password"] ?? "MedSync-Dev-2026!";
         await EnsureUser("admin@medsync.local", "System", "Admin", password, Roles.SystemAdmin, null, null, userManager, db, ct);
         await EnsureUser("government@medsync.local", "Government", "Reviewer", password, null, gov.Id, null, userManager, db, ct, Roles.GovernmentReviewer);
-        await EnsureUser("doctor@medsync.local", "Ada", "Doctor", password, null, hospitalOrg.Id, hospital.Id, userManager, db, ct, Roles.Doctor);
+        await EnsureUser("doctor@medsync.local", "Adah", "Doctor", password, null, hospitalOrg.Id, hospital.Id, userManager, db, ct, Roles.Doctor);
         await EnsureUser("cashier@medsync.local", "Ngozi", "Cashier", password, null, hospitalOrg.Id, hospital.Id, userManager, db, ct, Roles.Cashier);
         await EnsureUser("pharmacy@medsync.local", "Ibrahim", "Pharmacist", password, null, hospitalOrg.Id, hospital.Id, userManager, db, ct, Roles.Pharmacy);
         await EnsureUser("lab@medsync.local", "Mariam", "Laboratory", password, null, hospitalOrg.Id, hospital.Id, userManager, db, ct, Roles.Laboratory);

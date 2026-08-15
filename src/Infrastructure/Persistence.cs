@@ -3,6 +3,7 @@ using MedSync.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace MedSync.Infrastructure;
 
@@ -148,8 +149,23 @@ public sealed class MedSyncDbContextFactory : Microsoft.EntityFrameworkCore.Desi
 {
     public MedSyncDbContext CreateDbContext(string[] args)
     {
+        var workingDirectory = Directory.GetCurrentDirectory();
+        var apiDirectory = File.Exists(Path.Combine(workingDirectory, "src", "Api", "appsettings.json"))
+            ? Path.Combine(workingDirectory, "src", "Api")
+            : workingDirectory;
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+            ?? "Development";
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(apiDirectory)
+            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile($"appsettings.{environment}.json", optional: true)
+            .AddEnvironmentVariables()
+            .Build();
+        var connectionString = configuration.GetConnectionString("MedSync")
+            ?? throw new InvalidOperationException("ConnectionStrings:MedSync is required for EF Core design-time operations.");
         var options = new DbContextOptionsBuilder<MedSyncDbContext>()
-            .UseNpgsql("Host=localhost;Port=5432;Database=medsync;Username=medsync;Password=medsync")
+            .UseNpgsql(connectionString)
             .Options;
         return new MedSyncDbContext(options, SystemCurrentUser.Instance);
     }
