@@ -1,35 +1,22 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <RootNamespace>MedSync.Infrastructure</RootNamespace>
+    <AssemblyName>MedSync.Infrastructure</AssemblyName>
   </PropertyGroup>
-  
   <ItemGroup>
-    <ProjectReference Include="..\Core\Core.csproj" />
+    <ProjectReference Include="../Application/Application.csproj" />
+    <ProjectReference Include="../Domain/Domain.csproj" />
   </ItemGroup>
-   <ItemGroup>
-      <!-- EF Core and related packages -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore"  />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Abstractions"  />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies"  />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" >
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" >
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
-    <!-- Dapper  -->
-    <PackageReference Include="Dapper"  />
-    <!-- PosgreSQL and spatial data support -->
-    <PackageReference Include="Npgsql"  />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL"  />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" />
-    <PackageReference Include="NetTopologySuite" />
-    <PackageReference Include="System.Data.SqlClient"/>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="StackExchange.Redis" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 </Project>

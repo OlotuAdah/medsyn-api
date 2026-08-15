@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>MedSync.Domain</RootNamespace>
+    <AssemblyName>MedSync.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

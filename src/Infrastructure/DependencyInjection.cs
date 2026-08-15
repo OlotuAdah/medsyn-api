@@ -1,86 +1,71 @@
-using System.Data;
-using Core.Common.Settings;
-using Core.Implementations.cache;
-using Core.Interfaces.cache;
+using System.Text;
+using MedSync.Application;
+using MedSync.Domain;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
-using StackExchange.Redis;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 
-namespace Infrastructure;
+namespace MedSync.Infrastructure;
 
-public static class DependencyInjection
+public static class InfrastructureDependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("GeolocatorDb") ?? throw new InvalidOperationException("Connection string 'GeolocatorDb' was not found.");
-        // services.AddDbContext<AppDbContext>(options => AppDbContext.Configure(options, connectionString));
-
-
-        return services;
-    }
-    public static IServiceCollection ConfigureDapper(this IServiceCollection services, string serviceDbConnection, string serviceDbCommandText, IConfiguration configuration)
-    {
-        services.AddScoped<IDbConnection>(sp =>
-       {
-           var connectionString = configuration.GetConnectionString(serviceDbConnection);
-           var connection = new NpgsqlConnection(connectionString);
-           connection.Open();
-           // Set search path for this connection
-           using NpgsqlCommand cmd = connection.CreateCommand();
-           cmd.CommandText = configuration[serviceDbCommandText.Trim()];
-           cmd.ExecuteNonQuery();
-           return connection;
-       });
-        return services;
-    }
-
-    public static IServiceCollection ConfigureRedisDistributedCache(this IServiceCollection services, IConfiguration configuration)
-    {
-        services.Configure<RedisSettings>(configuration.GetSection(nameof(RedisSettings)));
-        services.Configure<CacheSettings>(configuration.GetSection(nameof(CacheSettings)));
-        services.Configure<RateLimitSettings>(configuration.GetSection(nameof(RateLimitSettings)));
-
-        RedisSettings? redisSettings = configuration.GetSection(nameof(RedisSettings)).Get<RedisSettings>();
-        var redisConnectionString = redisSettings?.ConnectionString;
-
-        if (!string.IsNullOrEmpty(redisConnectionString))
+        var connectionString = configuration.GetConnectionString("MedSync") ?? throw new InvalidOperationException("ConnectionStrings:MedSync is required.");
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddDbContext<MedSyncDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddIdentityCore<ApplicationUser>(options =>
         {
-            try
-            {
-                // Use your working Redis connection method
-                IConnectionMultiplexer connectionMultiplexer = RedisConfig.ConnectToRedisV2(redisConnectionString);
-                services.AddSingleton<IConnectionMultiplexer>(connectionMultiplexer);
+            options.Password.RequiredLength = 10;
+            options.Password.RequireDigit = true;
+            options.Password.RequireUppercase = true;
+            options.Password.RequireLowercase = true;
+            options.Password.RequireNonAlphanumeric = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.User.RequireUniqueEmail = true;
+        }).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<MedSyncDbContext>().AddDefaultTokenProviders();
 
-                // Register IDatabase for direct Redis operations
-                services.AddSingleton<IDatabase>(sp => sp.GetRequiredService<IConnectionMultiplexer>().GetDatabase());
-
-                // Register IDistributedCache using the working connection
-                services.AddSingleton<IDistributedCache>(sp =>
-                {
-                    IConnectionMultiplexer multiplexer = sp.GetRequiredService<IConnectionMultiplexer>();
-                    return new RedisCache(new RedisCacheOptions
-                    {
-                        ConnectionMultiplexerFactory = () => Task.FromResult(multiplexer),
-                        InstanceName = redisSettings?.InstanceName
-                    });
-                });
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Redis connection failed: {ex.Message}. Using in-memory cache.");
-                services.AddDistributedMemoryCache();
-            }
-        }
-        else
+        services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
+        var jwt = configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {
-            services.AddDistributedMemoryCache();
-        }
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwt.Issuer,
+                ValidateAudience = true,
+                ValidAudience = jwt.Audience,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromSeconds(30),
+                NameClaimType = System.Security.Claims.ClaimTypes.Name,
+                RoleClaimType = System.Security.Claims.ClaimTypes.Role
+            };
+        });
+        services.AddAuthorization();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IMedSyncService, MedSyncService>();
 
-        services.AddScoped<ICacheService, CacheService>();
+        services.Configure<RiskScoringOptions>(configuration.GetSection("RiskScoring"));
+        services.AddHttpClient<HttpRiskScoringClient>((sp, client) =>
+        {
+            var settings = sp.GetRequiredService<IOptions<RiskScoringOptions>>().Value;
+            client.BaseAddress = new Uri(settings.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(5);
+        }).AddStandardResilienceHandler();
+        services.AddScoped<DeterministicRiskScoringClient>();
+        services.AddScoped<IRiskScoringClient>(sp =>
+            string.Equals(sp.GetRequiredService<IOptions<RiskScoringOptions>>().Value.Mode, "Http", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<HttpRiskScoringClient>()
+                : sp.GetRequiredService<DeterministicRiskScoringClient>());
+        services.AddHostedService<OutboxRiskWorker>();
         return services;
     }
 }
